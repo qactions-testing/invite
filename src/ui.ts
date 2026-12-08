@@ -161,11 +161,11 @@ export class UI {
   }
   /** Pergamino volador ya desplegado: su texto en papel nítido (mismo estilo que el lector). */
   openHint(place: string, text: string) {
-    $('scroll-place').textContent = place; $('scroll-text').textContent = text; this.hintOpen = true;
+    $('scroll-place').textContent = place; $('scroll-text').textContent = text;
+    this.hintOpen = true; this.openedAt = performance.now();
   }
-  /** cuando el pergamino 3D terminó de desplegarse */
-  showHintPage() { if (!this.hintOpen) return; $('scroll').classList.add('open'); this.openedAt = performance.now(); }
-  closeHint() { $('scroll').classList.remove('open'); this.hintOpen = false; this.onClose(); }
+  /** la capa la retira la animación al terminar de enrollarse (src/scroll.ts) */
+  closeHint() { this.hintOpen = false; this.onClose(); }
   closeReader() { $('reader').classList.remove('open'); this.readerOpen = false; this.onClose(); }
 
   openMap(draw: (c: CanvasRenderingContext2D, w: number, h: number) => MapDrawn) {

@@ -1,5 +1,5 @@
-// Pergaminos guía (misión a los 20 s y a los 2 min si no fue a la casita de gnomos, el mar, la cima de los Andes)
-// y la invitación en letra gótica (UnifrakturMaguntia) a 16 pt con el instructivo a 10 pt.
+// Pergaminos guía (misión a los 30 s y a los 2 min si no fue a la casita de gnomos, el mar, la cima de los Andes)
+// y la invitación en Black Chancery a 16 pt con el instructivo a 10 pt.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
@@ -20,9 +20,9 @@ const X = (fn, arg) => page.evaluate(fn, arg);
 const step = (s) => X((x) => window.__invite.step(x), s);
 const shot = async (name) => { await frameStats(page); await page.screenshot({ path: `${SHOTS}/${name}.jpg`, quality: 85 }); };
 
-test('a los 20 s aparece el pergamino de la misión: gira, se despliega, se acerca y se lee', async () => {
+test('a los 30 s aparece el pergamino de la misión: un único pergamino que gira, se despliega, se acerca y queda para leer', async () => {
   await X(() => window.__invite.teleport('cana', 30));
-  await step(19);
+  await step(29);
   assert.equal((await S()).hint, null, 'todavía no');
   await page.keyboard.down('w'); await step(1.1);
   const p0 = (await S()).pos;
@@ -30,20 +30,41 @@ test('a los 20 s aparece el pergamino de la misión: gira, se despliega, se acer
   let s = await S();
   assert.equal(s.hint?.id, 'mision');
   assert.equal(s.hint.phase, 'abriendo');
-  assert.equal(s.hint.page, false, 'el texto en papel nítido aparece al terminar de abrirse');
-  await step(0.3); await shot('mision-girando');
-  await step(2);
+  // es un solo pergamino: el mismo elemento con el texto real anima y queda como cuadro final
+  const single = () => page.evaluate(() => {
+    const all = [...document.querySelectorAll('body *')].filter((e) => e.children.length === 0 && e.textContent.includes('misión secreta'));
+    const o = document.getElementById('scroll-obj').getBoundingClientRect(), w = document.querySelector('#scroll .win').getBoundingClientRect();
+    return { n: all.length, visible: getComputedStyle(document.getElementById('scroll')).display !== 'none', tf: document.getElementById('scroll-obj').style.transform, ow: o.width, winW: w.width };
+  });
+  await step(0.3); // 0,8 s: girando y empezando a desenrollarse
+  const mid = await single();
+  assert.equal(mid.n, 1, 'un único texto del mensaje en la página');
+  assert.ok(mid.visible, 'el pergamino ya se ve mientras anima');
+  assert.match(mid.tf, /rotateY\((?!0\.00deg)/, 'gira');
+  await shot('mision-girando');
+  await step(0.4); await shot('mision-desenrollando');
+  await step(1.6);
   s = await S();
   assert.equal(s.hint.phase, 'abierto');
-  assert.equal(s.hint.page, true);
   assert.equal(s.hint.text, 'Podés explorar y explorar, pero tenés una misión secreta y para cumplirla deberás acercarte a la Casita de los Gnomos. Podés usar el mapa para viajar rápidamente.');
-  assert.ok(await page.locator('#scroll .page').isVisible());
+  const end = await single();
+  assert.equal(end.n, 1, 'sigue siendo el mismo y único pergamino');
+  assert.ok(end.winW > 400, `desplegado (${end.winW.toFixed(0)} px)`);
   assert.ok(Math.hypot(s.pos[0] - p0[0], s.pos[2] - p0[2]) < 0.8, 'con el pergamino abierto el jugador no camina');
   assert.ok(s.audio.paper >= 1, 'suena el papel');
   await shot('mision-abierto');
   await page.keyboard.press('e');
   s = await S();
   assert.equal(s.hint.phase, 'cerrando', 'con E se enrolla y se va');
+  await step(1);
+  assert.equal((await S()).hint, null);
+  assert.equal(await page.locator('#scroll').isVisible(), false);
+});
+
+test('se puede cerrar a mitad de la animación (Esc)', async () => {
+  await X(() => { window.__invite.openHint('mision'); window.__invite.step(0.8); });
+  await page.keyboard.press('Escape');
+  assert.equal((await S()).hint.phase, 'cerrando');
   await step(1);
   assert.equal((await S()).hint, null);
 });
@@ -65,39 +86,58 @@ test('si ya fue a la casita de gnomos, la misión no se repite', async () => {
   await X(() => { window.__invite.resetHints(); window.__invite.teleport('gnomos', 5); });
   await step(0.2);
   assert.equal((await X(() => window.__invite.hints())).gnomos, true, 'visitó la casita');
-  await X(() => window.__invite.setPlayed(21)); await step(0.3);
+  await X(() => window.__invite.setPlayed(31)); await step(0.3);
   assert.equal((await S()).hint?.id, 'mision', 'la primera sí aparece');
   await step(2.2); await page.keyboard.press('e'); await step(1);
   await X(() => window.__invite.setPlayed(130)); await step(1);
   assert.equal((await S()).hint, null, 'la segunda no');
 });
 
-test('al acercarse al mar por primera vez: "La Pampa es nuestro hogar y el mar es el límite"', async () => {
+test('al tocar el agua del mar por primera vez (no antes): "La Pampa es nuestro hogar y el mar es el límite"', async () => {
   const coast = await X(() => {
     const I = window.__invite;
-    for (let z = 120; z >= -150; z -= 10) for (let x = 120; x > -60; x -= 1) { const d = I.seaDist(x, z); if (d > 4 && d < 8) return { x, z }; }
+    for (let z = 120; z >= -150; z -= 10) for (let x = 120; x > -60; x -= 1) { const d = I.seaDist(x, z); if (d > 5 && d < 7) return { x, z }; }
     return null;
   });
   assert.ok(coast, 'hay costa');
-  await X(({ x, z }) => window.__invite.teleport({ x, z, yaw: -Math.PI / 2 }), coast);
-  await step(0.3);
-  let s = await S();
-  assert.equal(s.hint?.id, 'mar');
+  // hacia el agua: donde la distancia a la orilla baja más rápido
+  const yaw = await X(({ x, z }) => { const I = window.__invite, gx = I.seaDist(x + 1, z) - I.seaDist(x - 1, z), gz = I.seaDist(x, z + 1) - I.seaDist(x, z - 1); return Math.atan2(gx, gz); }, coast);
+  await X(({ x, z, yaw }) => window.__invite.teleport({ x, z, yaw }), { ...coast, yaw });
+  await step(0.5);
+  assert.equal((await S()).hint, null, 'a 6 m del agua todavía no');
+  await page.keyboard.down('w');
+  for (let i = 0; i < 30 && !(await S()).hint; i++) await step(0.2);
+  await page.keyboard.up('w');
+  const s = await S();
+  assert.equal(s.hint?.id, 'mar', 'al llegar al agua');
+  const d = await X(([x, z]) => window.__invite.seaDist(x, z), [s.pos[0], s.pos[2]]);
+  assert.ok(d <= 1.3, `en la orilla (${d.toFixed(2)} m)`);
   await step(2.2);
   assert.equal((await S()).hint.text, 'La Pampa es nuestro hogar y el mar es el límite');
   await shot('mar');
   await page.keyboard.press('Escape'); await step(1);
   await X(() => window.__invite.teleport('cana', 30)); await step(0.6);
-  await X(({ x, z }) => window.__invite.teleport({ x, z }), coast); await step(0.6);
+  await X(({ x, z }) => window.__invite.teleport({ x, z }), coast);
+  await page.keyboard.down('w'); await step(3); await page.keyboard.up('w');
   assert.equal((await S()).hint, null, 'solo la primera vez');
 });
 
-test('en la cima de los Andes por primera vez: "Bello paisaje, ¿verdad?..."', async () => {
-  assert.equal(await X(() => window.__invite.isAndesTop(-20, 0)), false, 'en la llanura no');
-  await X(() => window.__invite.teleport({ x: -68, z: 0, yaw: -Math.PI / 2 }));
-  assert.ok((await S()).pos[1] > 10, 'arriba de la cordillera');
+test('al llegar caminando a la cima de los Andes por primera vez (no en la ladera): "Bello paisaje, ¿verdad?..."', async () => {
+  // al pie de la cordillera, mirando al oeste, se sube caminando
+  await X(() => window.__invite.teleport({ x: -46, z: 0, yaw: Math.PI / 2 }));
   await step(0.3);
-  assert.equal((await S()).hint?.id, 'andes');
+  assert.equal((await S()).hint, null, 'abajo no');
+  await page.keyboard.down('w');
+  let s, maxY = -1, slope = false;
+  for (let i = 0; i < 120; i++) {
+    await step(0.1); s = await S(); maxY = Math.max(maxY, s.pos[1]);
+    if (!slope && s.pos[1] > 8 && !s.hint) slope = true; // pasó por la ladera sin aviso
+    if (s.hint) break;
+  }
+  await page.keyboard.up('w');
+  assert.ok(slope, 'en la ladera todavía no');
+  assert.equal(s.hint?.id, 'andes', `en la cima (subió hasta ${maxY.toFixed(1)} m)`);
+  assert.ok(s.pos[1] > 15, `arriba de todo (${s.pos[1].toFixed(1)} m)`);
   await step(2.2);
   assert.equal((await S()).hint.text, 'Bello paisaje, ¿verdad? Desde la cima de los Andes, más fácil es sentirse grande');
   await shot('andes');
@@ -108,7 +148,7 @@ test('en la cima de los Andes por primera vez: "Bello paisaje, ¿verdad?..."', a
   assert.equal((await S()).hint, null, 'solo la primera vez');
 });
 
-test('la invitación en letra gótica: 16 pt el texto y el sello, 10 pt el instructivo, con los saltos de línea pedidos', async () => {
+test('la invitación en Black Chancery: 16 pt el texto y el sello, 10 pt el instructivo, con los saltos de línea pedidos', async () => {
   await page.setViewportSize({ width: 1366, height: 625 }); // notebook de 1366×768 con la barra del navegador y la de Windows
   assert.equal(await X(() => window.__invite.showInvitation()), true);
   await step(0.1);
@@ -118,7 +158,7 @@ test('la invitación en letra gótica: 16 pt el texto y el sello, 10 pt el instr
     await document.fonts.ready;
     const st = (q) => getComputedStyle(document.querySelector(q));
     return {
-      loaded: document.fonts.check('16pt UnifrakturMaguntia'),
+      loaded: document.fonts.check('16pt BlackChancery'),
       family: st('#invitation .body').fontFamily, body: st('#invitation .body').fontSize, lines: st('#invitation .lines').fontSize,
       closing: st('#invitation .closing').fontSize, seal: st('#seal').fontSize, timer: st('#invitation .timer').fontSize, timerFamily: st('#invitation .timer').fontFamily,
       kbd: st('#invitation .timer kbd').fontFamily,
@@ -126,10 +166,10 @@ test('la invitación en letra gótica: 16 pt el texto y el sello, 10 pt el instr
     };
   });
   assert.ok(css.loaded, 'fuente cargada');
-  assert.match(css.family, /UnifrakturMaguntia/);
+  assert.match(css.family, /BlackChancery/);
   for (const k of ['body', 'lines', 'closing', 'seal']) assert.equal(css[k], '21.3333px', `${k} a 16 pt`);
   assert.equal(css.timer, '13.3333px', 'instructivo a 10 pt');
-  assert.match(css.timerFamily, /UnifrakturMaguntia/); assert.match(css.kbd, /UnifrakturMaguntia/);
+  assert.match(css.timerFamily, /BlackChancery/); assert.match(css.kbd, /BlackChancery/);
   assert.ok(css.over <= 1, 'entra sin desplazarse');
   const body = await page.locator('#invitation-body').innerText();
   assert.equal(body, 'Invitación formal a la ceremonia pagana de Agustina y Gonzalo,\nreyes del mundo futuro, justos guerreros de la cofradía de los enamorados.');

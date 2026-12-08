@@ -1,0 +1,7 @@
+/* Black Chancery (Earl Allen / Doug Miles, 1991; freeware derivada de un bitmap de dominio público).
+   Se le agregó el punto medio (·) para "A·G" y el instructivo, que la fuente original no trae. */
+@font-face {
+  font-family: 'BlackChancery';
+  src: url('./BlackChancery.ttf') format('truetype');
+  font-display: swap;
+}

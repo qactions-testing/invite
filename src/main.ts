@@ -1,6 +1,6 @@
 // Arranque, bucle principal, cambio de escenas, interacción (E), mapa (M), buscador (Ctrl+F)
 // y ganchos deterministas para tests (window.__invite).
-import '@fontsource/unifrakturmaguntia/index.css';
+import './fonts/fonts.css';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -10,7 +10,7 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
 import { GameScene, Interactable } from './core';
 import { DUNGEON, HINTS, INVITATION, PLACES } from './content/ideas';
-import { FlyingScroll } from './scroll';
+import { ScrollAnim } from './scroll';
 import { Player, isMoveKey } from './player';
 import { UI, drawMap, SearchEntry } from './ui';
 import { ForestScene } from './world/forest';
@@ -58,7 +58,7 @@ class Game {
   cat = new Cat();
   private meowT = 6;
   /** pergaminos guía: segundos jugados desde el primer ingreso, cuáles ya se vieron y si ya fue a la casita de gnomos */
-  scroll = new FlyingScroll();
+  scroll = new ScrollAnim();
   hints = HintState.load();
   private hintId: string | null = null; private hintSave = 0;
   /** dónde puede pararse el gato: en el bosque, tierra firme sin troncos ni agua; en las salas, donde no haya pared */
@@ -132,7 +132,6 @@ class Game {
     this.ui.onPick = (e) => { void this.travelTo(e.id); };
     this.ui.onMapPick = (id) => { void this.travelTo(id); };
     this.ui.onHintClose = () => this.closeHint();
-    this.scroll.onOpened = () => this.ui.showHintPage();
     this.ui.onClose = () => {
       this.player.enabled = this.started && !this.ui.anyOpen;
       this.syncPanels(); // los controles vuelven al instante (no un cuadro después)
@@ -538,13 +537,14 @@ class Game {
       const g = f.placePos.gnomos;
       if (this.current.id === 'gnomos' || this.current.id === 'mazmorra' || (outside && Math.hypot(p.x - g.x, p.z - g.z) < 8)) { h.gnomos = true; h.save(); }
     }
-    if (!h.mar && outside && f.geo.sample(f.geo.sdf, p.x, p.z) < 12) h.pend.add('mar');
+    // el mar: al tocar el agua (el choque frena al jugador a 1 m de la orilla, el límite del mapa)
+    if (!h.mar && outside && f.geo.sample(f.geo.sdf, p.x, p.z) <= SEA_TOUCH) h.pend.add('mar');
     if (!h.andes && outside && isAndesTop(f, p.x, p.z)) h.pend.add('andes');
     if ((this.hintSave -= dt) <= 0) { this.hintSave = 5; h.save(); }
     if (this.ui.anyOpen || this.travelling || this.trans || this.scroll.phase) return;
     // prioridad: misión, mar, Andes; nunca dos a la vez
     let id: keyof typeof HINTS | null = null;
-    if (!h.mision1 && h.played >= 20) { id = 'mision'; h.mision1 = true; }
+    if (!h.mision1 && h.played >= 30) { id = 'mision'; h.mision1 = true; }
     else if (!h.mision2 && !h.gnomos && h.played >= 120) { id = 'mision'; h.mision2 = true; }
     else if (h.pend.has('mar')) { id = 'mar'; h.mar = true; h.pend.delete('mar'); }
     else if (h.pend.has('andes')) { id = 'andes'; h.andes = true; h.pend.delete('andes'); }
@@ -558,7 +558,7 @@ class Game {
     this.player.enabled = false; this.player.keys.clear(); this.player.stick = [0, 0];
     document.exitPointerLock?.();
     this.ui.openHint(m.place, m.text);
-    this.scroll.open(m.place, m.text);
+    this.scroll.open();
     this.audio.paper();
     this.syncPanels();
   }
@@ -610,7 +610,7 @@ class Game {
       this.renderer.shadowMap.needsUpdate = true; this.shadowAt.copy(sun.position);
     }
     this.updateHints(dt);
-    this.scroll.update(dt, this.camera, this.current.scene);
+    this.scroll.update(dt);
     this.syncPanels();
   }
   /** Con un panel abierto se ocultan los botones de esquina y los controles táctiles (salvo Cerrar). */
@@ -734,7 +734,7 @@ class Game {
           invitation: g.ui.invitationOpen ? document.querySelector('#invitation .card')!.textContent : null,
           notice: g.ui.noticeOpen ? document.getElementById('notice-text')!.textContent : null,
           found: document.getElementById('found')!.classList.contains('open') ? document.getElementById('found-title')!.textContent : null,
-          hint: g.hintId ? { id: g.hintId, phase: g.scroll.phase, page: document.getElementById('scroll')!.classList.contains('open'), text: document.getElementById('scroll-text')!.textContent } : (g.scroll.phase ? { id: null, phase: g.scroll.phase, page: false, text: null } : null),
+          hint: g.scroll.phase ? { id: g.hintId, phase: g.scroll.phase, page: g.scroll.phase === 'abierto', text: g.hintId ? document.getElementById('scroll-text')!.textContent : null } : null,
           speed: g.player.speed, run: g.player.run, fov: g.camera.fov, touch: !!g.touch,
           cat: { pos: g.cat.pos.toArray(), heading: g.cat.heading, gait: g.cat.gait, sit: g.cat.sit, speed: g.cat.speed, gems: g.cat.gems, scene: g.cat.group.parent === g.current.scene, env: g.cat.hasEnv,
             dist: Math.hypot(g.cat.pos.x - g.player.pos.x, g.cat.pos.z - g.player.pos.z) },
@@ -749,10 +749,28 @@ class Game {
 }
 
 /** Cima de la cordillera: sobre la línea de cumbres (a menos de 3,5 m del límite) y bien arriba. */
-function isAndesTop(f: ForestScene, x: number, z: number) {
-  return f.geo.isLand(x, z) && f.geo.sample(f.geo.andes, x, z) < 3.5 && f.terrain.heightAt(x, z) >= ANDES_TOP;
+/** Distancia a la orilla (m) a la que el jugador "toca el agua": el choque lo frena a 1,0 m. */
+const SEA_TOUCH = 1.25;
+/** Altura de la cresta de la cordillera en cada fila de latitud (1 m) de la grilla: lo más alto de ese tramo. */
+let crest: Float32Array | null = null;
+function crestOf(f: ForestScene) {
+  if (crest) return crest;
+  const g = f.geo, H = f.terrain.H;
+  crest = new Float32Array(g.h);
+  for (let j = 0; j < g.h; j++) {
+    let m = -Infinity;
+    for (let i = 0; i < g.w; i++) { const c = j * g.w + i; if (g.andes[c] < 12 && g.sdf[c] > 0 && H[c] > m) m = H[c]; }
+    crest[j] = m;
+  }
+  return crest;
 }
-const ANDES_TOP = 6;
+/** En la cima: dentro de la franja de los Andes y a menos de 0,6 m por debajo de lo más alto de ese tramo. */
+function isAndesTop(f: ForestScene, x: number, z: number) {
+  const g = f.geo;
+  if (!g.isLand(x, z) || g.sample(g.andes, x, z) >= 12) return false;
+  const top = crestOf(f)[Math.min(g.h - 1, Math.max(0, Math.round(z - g.z0)))];
+  return top > 4 && f.terrain.heightAt(x, z) >= top - 0.6;
+}
 
 class HintState {
   played = 0; mision1 = false; mision2 = false; mar = false; andes = false; gnomos = false;
