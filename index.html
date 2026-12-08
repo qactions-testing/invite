@@ -4,6 +4,10 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>Invite — Bosque del Cono Sur</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml" />
+<link rel="icon" href="favicon.ico" sizes="48x48" />
+<link rel="apple-touch-icon" href="apple-touch-icon.png" />
+<meta name="apple-mobile-web-app-title" content="Invitación" />
 <meta name="description" content="Un bosque del Cono Sur para caminar hasta encontrar una invitación." />
 <style>
   :root { --paper: #f3e9d2; --ink: #3a2a1a; --gold: #e2b65a; --shade: rgba(18, 12, 6, 0.72); }
@@ -77,13 +81,13 @@
   /* pergamino volador: un único elemento animado en 3D (ver src/scroll.ts) */
   #scroll { background: rgba(10, 7, 4, calc(0.38 * var(--bg, 0))); z-index: 18; perspective: 1100px; }
   #scroll.closing { pointer-events: none; }
-  #scroll-obj { --W: min(520px, calc(88vw - 44px)); position: relative; display: flex; align-items: center; transform-style: preserve-3d; will-change: transform; }
+  #scroll-obj { --W: min(520px, calc(88vw - 44px)); position: relative; display: flex; align-items: center; -webkit-transform-style: preserve-3d; transform-style: preserve-3d; will-change: transform; }
   /* frente (con el texto) y dorso liso: al girar nunca se ve el texto al revés */
   #scroll .win { position: relative; width: calc(var(--open, 1) * var(--W)); display: flex; justify-content: center; overflow: hidden;
-    backface-visibility: hidden; background: radial-gradient(ellipse at 30% 20%, #fbf3df, #ecdcb6 70%, #dcc594);
+    -webkit-backface-visibility: hidden; backface-visibility: hidden; background: radial-gradient(ellipse at 30% 20%, #fbf3df, #ecdcb6 70%, #dcc594);
     box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6), inset 0 0 50px rgba(120, 80, 30, 0.25); }
   #scroll .sheet { flex: none; width: var(--W); box-sizing: border-box; padding: 34px 40px 26px; color: var(--ink); }
-  #scroll .back { position: absolute; top: 0; bottom: 0; left: 20px; right: 20px; transform: rotateY(180deg); backface-visibility: hidden;
+  #scroll .back { position: absolute; top: 0; bottom: 0; left: 20px; right: 20px; transform: rotateY(180deg); -webkit-backface-visibility: hidden; backface-visibility: hidden;
     background: radial-gradient(ellipse at 60% 40%, #f1e4c4, #dcc594 80%); }
   #scroll .sheet p { font-size: 22px; line-height: 1.55; margin: 10px 0 16px; white-space: pre-line; }
   #scroll .place { font-size: 13px; letter-spacing: 0.16em; text-transform: uppercase; color: #8a5a22; }

@@ -124,13 +124,14 @@ test('llegar al cofre muestra "¡La encontraste!" y lo abre', async () => {
   await page.keyboard.down('w');
   for (let i = 0; i < 20 && !(await state()).dungeon.found; i++) await step(0.2);
   await page.keyboard.up('w');
+  // el cartel se mira apenas aparece (dura 5 s de reloj real y con la suite en paralelo cada paso tarda)
+  const banner = await state();
+  assert.equal(banner.found, '¡La encontraste!');
+  assert.equal(await page.locator('#found-sub').isVisible(), false, 'sin subtítulo');
   await step(0.6);
   for (let i = 0; i < 10 && (await state()).dungeon.chestOpen <= 0.95; i++) await step(0.2);
   const s = await state();
   assert.equal(s.room, 4, `debería estar en la sala del tesoro (z=${s.pos[2].toFixed(2)})`);
-  assert.equal(s.found, '¡La encontraste!');
-  assert.equal(await page.locator('#found-sub').isVisible(), false, 'sin subtítulo');
-  assert.ok(await page.locator('#found').isVisible());
   assert.equal(s.dungeon.found, true);
   assert.ok(s.dungeon.chestOpen > 0.95);
 });

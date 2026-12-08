@@ -51,3 +51,22 @@ test('la app está desplegada en Vercel y sirve el juego completo', { skip: DEPL
     assert.equal(code, '200', `${asset} respondió ${code}`);
   }
 });
+
+// Links que llegan "sucios" (por ejemplo, en WhatsApp entre asteriscos para la negrita: *https://…app/*,
+// que en iPhone abre …app/*): ninguna ruta debe dar 404; todas llevan a la portada del juego.
+test('cualquier ruta inexistente redirige a la portada (nunca 404), y están los íconos de iPhone/iPad', { skip: DEPLOY_URL ? false : 'sin deploy' }, () => {
+  const ua = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/158.0 Mobile/15E148 Safari/604.1';
+  for (const path of ['/*', '/x', '/invitacion', '/)', '/%C2%A1', '/a/b/c', '/*?utm=wa']) {
+    const out = execFileSync('curl', ['-s', '--max-time', '60', '-A', ua, '-o', '/dev/null', '-w', '%{http_code} %{redirect_url}', `${DEPLOY_URL}${path}`], { encoding: 'utf8' });
+    const [code, to] = out.split(' ');
+    assert.ok(['301', '302', '307', '308'].includes(code), `${path} respondió ${code}`);
+    assert.equal(new URL(to).pathname, '/', `${path} redirige a ${to}`);
+    const end = curl(`${DEPLOY_URL}${path}`);
+    assert.equal(end.status, 200, `${path} termina en ${end.status}`);
+    assert.match(end.body, /<title>Invite — Bosque del Cono Sur<\/title>/);
+  }
+  for (const icon of ['favicon.ico', 'favicon.svg', 'apple-touch-icon.png']) {
+    const code = execFileSync('curl', ['-s', '--max-time', '60', '-o', '/dev/null', '-w', '%{http_code}', `${DEPLOY_URL}/${icon}`], { encoding: 'utf8' });
+    assert.equal(code, '200', `${icon} respondió ${code}`);
+  }
+});

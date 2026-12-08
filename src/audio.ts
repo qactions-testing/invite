@@ -43,9 +43,17 @@ export class GameAudio {
     const AC: typeof AudioContext = (window as any).AudioContext || (window as any).webkitAudioContext;
     if (!AC) return;
     // 'playback': buffers de audio más grandes; en PCs modestas evita cortes y chasquidos (la latencia no importa acá)
+    // iPhone/iPad: con la tecla de silencio activada iOS calla el Web Audio salvo que se declare "reproducción" (Safari 16.4+)
+    try { const s = (navigator as any).audioSession; if (s) s.type = 'playback'; } catch { /* navegador sin audioSession */ }
     let c: AudioContext;
     try { c = new AC({ latencyHint: 'playback' }); } catch { c = new AC(); }
     this.ctx = c;
+    c.resume?.().catch(() => {});
+    // iOS suspende o "interrumpe" el audio al cambiar de app o bloquear la pantalla: se retoma con el próximo toque
+    const wake = () => { if (c.state !== 'running') c.resume().catch(() => {}); };
+    addEventListener('pointerdown', wake, { passive: true });
+    addEventListener('touchend', wake, { passive: true });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
     this.master = c.createGain(); this.master.gain.value = 0.75;
     const comp = c.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 3;
     // limitador final: nada pasa de −3 dB aunque coincidan bombos, trompetas, aves y música (antes saturaba)
