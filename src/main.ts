@@ -222,6 +222,7 @@ class Game {
         interact: () => this.interact(), toggleMap: () => this.toggleMap(), openSearch: () => this.openSearch(),
         showCard: () => this.showCard(), closeAll: () => this.closeAll(),
       });
+      this.syncPanels(); // estado de los botones (p. ej. Invitación oculto) desde el inicio, sin esperar al primer cuadro
     }
   }
   /** Ctrl+F o el botón Buscar */
@@ -678,6 +679,16 @@ class Game {
       openHint: (id: keyof typeof HINTS) => g.openHint(id),
       isAndesTop: (x: number, z: number) => isAndesTop(f, x, z),
       seaDist: (x: number, z: number) => f.geo.sample(f.geo.sdf, x, z),
+      /** destello de un objeto con mensaje: su posición, el tope del objeto y si se ve desde la cámara (nada lo tapa) */
+      sparkleOf: (id: string) => {
+        const e = f.sparkleOf[id];
+        if (!e) return null;
+        const p = e.sprite.position, top = new THREE.Box3().setFromObject(e.object).max.y;
+        g.player.apply(g.camera); g.camera.updateMatrixWorld();
+        const from = g.camera.position.clone(), dir = p.clone().sub(from), len = dir.length();
+        const hit = new THREE.Raycaster(from, dir.normalize(), 0, len - 0.05).intersectObject(e.object, true)[0];
+        return { pos: p.toArray(), top, visible: !hit };
+      },
       travelTo: (id: string) => g.travelTo(id),
       /** solo tests: recorre a pie la ruta interna de la escena hasta un objeto (prueba que los cuartos conectan) */
       walkRoute: (id: string) => {

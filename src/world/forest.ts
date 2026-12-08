@@ -120,11 +120,20 @@ export class ForestScene implements GameScene {
     }
     return false;
   }
-  private addRead(placeId: string, objId: string, object: THREE.Object3D, pos: THREE.Vector3) {
+  /** destello de cada objeto con mensaje (para tests) */
+  sparkleOf: Record<string, { sprite: THREE.Sprite; object: THREE.Object3D }> = {};
+  /** `sparkleAbove`: el destello flota 0,3 m sobre lo más alto del objeto (la carpa lo taparía si no). */
+  private addRead(placeId: string, objId: string, object: THREE.Object3D, pos: THREE.Vector3, sparkleAbove = false) {
     const def = PLACES.find((p) => p.id === placeId)!.objects.find((o) => o.id === objId)!;
     object.traverse((c) => { c.userData.interactId = objId; });
     this.interactables.push({ id: objId, placeId, name: def.name, action: 'read', message: def.message, object, pos });
-    const s = sparkle(); s.position.copy(pos).add(new V3(0, 0.3, 0)); this.scene.add(s); this.sparkles.push(s);
+    const s = sparkle(); s.position.copy(pos).add(new V3(0, 0.3, 0));
+    if (sparkleAbove) {
+      let root = object; while (root.parent) root = root.parent;
+      root.updateMatrixWorld(true);
+      s.position.y = Math.max(s.position.y, new THREE.Box3().setFromObject(object).max.y + 0.3);
+    }
+    this.scene.add(s); this.sparkles.push(s); this.sparkleOf[objId] = { sprite: s, object };
   }
   private addDoor(room: string, object: THREE.Object3D, pos: THREE.Vector3, out: THREE.Vector3) {
     const place = PLACES.find((p) => p.id === room)!;
@@ -550,7 +559,7 @@ void main() {
       add(new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.008, 0.2, 5), std(0x8a8a8a, 0.5)), px, 0.08, pz, tent);
     }
     tent.rotation.y = 0.5; add(tent, -2.3, 0, -0.9);
-    this.addRead('campamento', 'carpa', tent, g.localToWorld(new V3(-2.3, 1.0, -0.9)).setY(this.y(x, z) + 1.0));
+    this.addRead('campamento', 'carpa', tent, g.localToWorld(new V3(-2.3, 1.0, -0.9)).setY(this.y(x, z) + 1.0), true);
 
     // tendedero con la ropa secándose
     const pA = new V3(0.6, 1.75, -2.6), pB = new V3(4.3, 1.75, -1.5), span = pB.clone().sub(pA), yaw = Math.atan2(span.x, span.z) - Math.PI / 2;

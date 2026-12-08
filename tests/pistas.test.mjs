@@ -214,4 +214,19 @@ test('celular vertical: el pergamino se ve entero y se cierra tocando; la invita
   } finally { await m.browser.close(); }
 });
 
+test('el destello de la carpa flota arriba del techo y nada lo tapa (también en celular)', async () => {
+  const m = await openGame(server.url, { quality: 'low', width: 390, height: 844, mobile: true });
+  try {
+    const P = m.page;
+    // frente a la carpa a 4 m, mirándola, desde varios ángulos
+    for (const a of [0.3, 1.2, 2.2, 3.6]) {
+      const r = await P.evaluate((ang) => { const I = window.__invite; I.teleport('carpa', 4, ang); I.lookAt('carpa'); I.step(0.05); return I.sparkleOf('carpa'); }, a);
+      assert.ok(r.pos[1] > r.top + 0.2, `arriba del techo (destello ${r.pos[1].toFixed(2)} m, techo ${r.top.toFixed(2)} m)`);
+      assert.ok(r.visible, `a la vista desde el ángulo ${a}`);
+    }
+    await P.evaluate(() => { const I = window.__invite; I.teleport('carpa', 4, 1.2); I.lookAt('carpa'); I.step(0.1); });
+    await frameStats(P); await P.screenshot({ path: `${SHOTS}/carpa-destello.jpg`, quality: 88 });
+  } finally { await m.browser.close(); }
+});
+
 test('sin errores de consola', () => { assert.deepEqual(errors, []); });
