@@ -52,17 +52,20 @@
   #found { pointer-events: none; text-align: center; z-index: 9; }
   #found h1 { font-size: clamp(44px, 8vw, 96px); text-shadow: 0 0 40px rgba(255, 190, 80, 0.9), 0 4px 18px #000; }
   #found p { font-size: clamp(18px, 2.4vw, 28px); font-style: italic; text-shadow: 0 2px 10px #000; margin: 6px 0 0; }
+  #found p:empty { display: none; }
   #invitation { background: rgba(10, 6, 3, 0.82); z-index: 20; }
-  #invitation .card { width: min(640px, 92vw); max-height: 96vh; overflow: auto; padding: clamp(18px, 4.5vh, 46px) clamp(22px, 5vw, 52px) clamp(14px, 3vh, 30px); text-align: center; color: #33261a;
+  #invitation .card { width: min(860px, 94vw); max-height: 96vh; overflow: auto; padding: clamp(16px, 3.6vh, 40px) clamp(22px, 5vw, 52px) clamp(12px, 2.4vh, 26px); text-align: center; color: #33261a;
     background: radial-gradient(ellipse at 30% 15%, #f8f1e0, #f1e9d6 55%, #e6dbc0); border-radius: 3px; position: relative;
     box-shadow: 0 40px 100px rgba(0, 0, 0, 0.8), inset 0 0 0 10px #f1e9d6, inset 0 0 0 11px rgba(120, 90, 40, 0.5), inset 0 0 70px rgba(120, 90, 40, 0.18); }
-  #invitation .body { font-size: clamp(14px, 2.9vh, 24px); line-height: 1.45; font-style: italic; margin: 0 0 2.4vh; }
-  #invitation .lines { font-size: clamp(12px, 2.3vh, 19px); line-height: 1.65; margin: 0 0 2.2vh; }
-  #invitation .closing { font-size: clamp(12px, 2.2vh, 18px); line-height: 1.45; margin: 0 0 2.2vh; }
-  #seal { width: clamp(54px, 11vh, 92px); height: clamp(54px, 11vh, 92px); margin: 0 auto 1.4vh; border-radius: 47% 53% 51% 49% / 52% 48% 53% 47%; display: flex; align-items: center; justify-content: center;
-    background: radial-gradient(circle at 36% 30%, #a3192a, #6d0d1a 62%, #4a0812); color: rgba(255, 215, 205, 0.55); font-size: clamp(15px, 3.2vh, 26px); font-weight: 700; letter-spacing: 1px;
+  /* letra gótica (UnifrakturMaguntia, gemela libre de Old English Text MT): 16 pt; 14 pt si no entra en pantalla */
+  #invitation .card { font-family: 'UnifrakturMaguntia', 'Old English Text MT', serif; --inv: 16pt; --lh: 1.38; }
+  #invitation .body, #invitation .lines, #invitation .closing { font-size: var(--inv); line-height: var(--lh); white-space: pre-line; margin: 0 0 1.6vh; }
+  #invitation .closing { margin-bottom: 1.8vh; }
+  #seal { width: clamp(56px, 10vh, 82px); height: clamp(56px, 10vh, 82px); margin: 0 auto 1.2vh; border-radius: 47% 53% 51% 49% / 52% 48% 53% 47%; display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(circle at 36% 30%, #a3192a, #6d0d1a 62%, #4a0812); color: rgba(255, 215, 205, 0.62); font-size: 16pt; font-weight: 400; letter-spacing: 1px;
     box-shadow: 0 5px 12px rgba(40, 0, 6, 0.55), inset 0 0 0 7px rgba(60, 5, 12, 0.35), inset 0 3px 6px rgba(255, 170, 170, 0.25); }
-  #invitation .timer { font-size: 13px; color: #7a5a3a; letter-spacing: 0.06em; }
+  #invitation .timer { font-size: 10pt; color: #7a5a3a; letter-spacing: 0.04em; }
+  #invitation .timer kbd, #invitation .timer b { font: inherit; font-weight: 400; padding: 0; border: 0; background: none; box-shadow: none; color: inherit; }
   #notice { background: rgba(10, 6, 3, 0.78); z-index: 25; }
   #notice .box { width: min(480px, 88vw); padding: 30px 34px; text-align: center; background: rgba(24, 16, 9, 0.97); border: 1px solid rgba(226, 182, 90, 0.6); border-radius: 12px; }
   #notice p { font-size: 20px; line-height: 1.5; margin: 0 0 20px; }
@@ -71,13 +74,23 @@
   #fade { position: fixed; inset: 0; background: #0b0705; opacity: 0; pointer-events: none; z-index: 8; }
 
   #reader { background: rgba(10, 7, 4, 0.62); }
-  #reader .page { width: min(560px, 88vw); max-height: 82vh; overflow: auto; padding: 38px 44px 30px; color: var(--ink); position: relative;
+  #scroll { background: rgba(10, 7, 4, 0.35); z-index: 18; }
+  #scroll .page.page { overflow: visible; max-height: none; animation: hintIn 0.3s ease-out; border-radius: 2px; }
+  #scroll p { font-size: 22px; }
+  /* rodillos de madera con remates dorados a los costados, como el pergamino que se acaba de desplegar */
+  #scroll .page::before, #scroll .page::after { content: ''; position: absolute; top: -18px; bottom: -18px; width: 22px; border-radius: 11px;
+    background: radial-gradient(circle at 50% 8px, #f0c766 0 7px, transparent 8px), radial-gradient(circle at 50% calc(100% - 8px), #f0c766 0 7px, transparent 8px),
+      linear-gradient(90deg, #4a2a10, #7a4a22 40%, #3c2008) 50% 50% / 8px calc(100% - 20px) no-repeat,
+      linear-gradient(90deg, #cdb582, #f2e4bf 45%, #c4a86f) 50% 50% / 22px calc(100% - 30px) no-repeat; }
+  #scroll .page::before { left: -14px; } #scroll .page::after { right: -14px; }
+  @keyframes hintIn { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }
+  #reader .page, #scroll .page { width: min(560px, 88vw); max-height: 82vh; overflow: auto; padding: 38px 44px 30px; color: var(--ink); position: relative;
     background: radial-gradient(ellipse at 30% 20%, #fbf3df, #ecdcb6 70%, #dcc594); border-radius: 4px;
     box-shadow: 0 30px 80px rgba(0, 0, 0, 0.65), inset 0 0 60px rgba(120, 80, 30, 0.25); }
-  #reader .place { font-size: 13px; letter-spacing: 0.16em; text-transform: uppercase; color: #8a5a22; }
-  #reader h2 { margin: 6px 0 16px; font-weight: 500; font-size: 30px; }
-  #reader p { font-size: 20px; line-height: 1.55; margin: 0 0 18px; white-space: pre-line; }
-  #reader .close { font-size: 13px; color: #7a6040; text-align: right; }
+  #reader .place, #scroll .place { font-size: 13px; letter-spacing: 0.16em; text-transform: uppercase; color: #8a5a22; }
+  #reader h2, #scroll h2 { margin: 6px 0 16px; font-weight: 500; font-size: 30px; }
+  #reader p, #scroll p { font-size: 20px; line-height: 1.55; margin: 0 0 18px; white-space: pre-line; }
+  #reader .close, #scroll .close { font-size: 13px; color: #7a6040; text-align: right; }
 
   /* puntero propio en el mapa (flecha turquesa con borde dorado); más grande sobre un lugar */
   #map { background: rgba(10, 7, 4, 0.6); cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M4 3v22l6-5.6 4.6 9.6 4.6-2.1-4.5-9.4 7.9-.4z' fill='%230f8f80' stroke='%23e9a12b' stroke-width='2.6' stroke-linejoin='round'/%3E%3Cpath d='M6.6 8v11.2l3.6-3.3' fill='none' stroke='%2350d2bd' stroke-width='1.4' stroke-linecap='round' opacity='.85'/%3E%3C/svg%3E") 4 3, default; }
@@ -154,11 +167,11 @@
     #knob { width: 50px; height: 50px; margin: -25px; }
     #tbtns { grid-template-columns: repeat(3, 82px); gap: 8px; bottom: calc(16px + env(safe-area-inset-bottom)); }
     #tbtns button { height: 40px; font-size: 14px; }
-    body.touch #reader .page { max-height: 90vh; padding: 20px 26px 16px; }
+    body.touch #reader .page, body.touch #scroll .page { max-height: 90vh; padding: 20px 26px 16px; }
     /* celular en horizontal: mapa grande que se desplaza de arriba hacia abajo */
     body.touch #map { align-items: flex-start; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 8px 0 28px; -webkit-overflow-scrolling: touch; }
     body.touch #map canvas { height: auto; width: min(calc(100vw - 240px), 560px); }
-    body.touch #reader p { font-size: 17px; }
+    body.touch #reader p, body.touch #scroll p { font-size: 17px; }
     body.touch #search { padding-top: 4vh; }
   }
   @media (max-width: 480px) {
@@ -231,6 +244,11 @@
     <ul id="results"></ul>
     <div class="foot"><span class="pc"><kbd>↑</kbd><kbd>↓</kbd> elegir · <kbd>Enter</kbd> viajar hasta ahí · <kbd>Esc</kbd> cerrar</span><span class="tc">Tocá un resultado para viajar hasta ahí · Tocá afuera para cerrar</span></div>
   </div>
+</div>
+
+<div id="scroll" class="layer" role="dialog" aria-modal="true">
+  <div class="page"><div class="place" id="scroll-place"></div><p id="scroll-text"></p>
+    <div class="close"><span class="pc"><kbd>E</kbd> o <kbd>Esc</kbd> para cerrar</span><span class="tc">Tocá para cerrar</span></div></div>
 </div>
 
 <div id="found" class="layer"><div><h1 id="found-title"></h1><p id="found-sub"></p></div></div>

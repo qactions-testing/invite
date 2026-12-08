@@ -89,26 +89,34 @@ export const DUNGEON = {
   rooms: ['Bajada de la trampilla', 'Corredor de las antorchas', 'Sala de la puerta', 'Cripta de la llave', 'Sala del tesoro'],
   lockedDoor: 'Está cerrada con llave.\nLos gnomos nunca la guardan lejos.',
   keyTaken: 'Tenés la llave: la puerta se abrió',
-  found: 'You found it!',
-  foundSub: '¡La encontraste!',
+  found: '¡La encontraste!',
+  foundSub: '',
   expired: 'Tu invitación se autodestruyó. Para ir al casamiento, debes conseguirla nuevamente.',
 };
 
 /** Texto literal de la invitación (no modificar ortografía ni saltos). */
 export const INVITATION = {
-  body: 'Invitación formal a la ceremonia pagana de Agustina y Gonzalo, reyes del mundo futuro, justos guerreros de la cofradía de los enamorados.',
+  body: 'Invitación formal a la ceremonia pagana de Agustina y Gonzalo,\nreyes del mundo futuro, justos guerreros de la cofradía de los enamorados.',
   lines: [
-    'Día: 13 de marzo de 2027',
-    'Hora: 4PM a 8PM',
-    'Lugar: Villa de mayo 378 - San Miguel, Provincia de Bvenos Ayres, Argentina.',
+    'Día: 14 de marzo de 2027',
+    'Hora: 4pm a 8pm',
+    'Lugar: Villa de mayo 378',
+    'San Miguel, Provincia de Bvenos Ayres, Argentina.',
     'Coordenadas:',
     '34°31\'31.8" S',
     '58°42\'23.4" O',
   ],
-  closing: 'Te esperamos, no invites a nadie, este encuentro es secreto y esta invitación se autodestruirá en 2 horas.',
+  closing: 'Te esperamos, no invites a nadie, este encuentro es secreto y esta invitación\nse autodestruirá en 2 horas.',
   /** vida de la invitación una vez recogida */
   lifetimeMs: 2 * 60 * 60 * 1000,
 };
 
 export const placeOf = (objId: string) => PLACES.find((p) => p.objects.some((o) => o.id === objId));
 export const objectDef = (objId: string) => placeOf(objId)?.objects.find((o) => o.id === objId);
+
+/** Pergaminos voladores que orientan al jugador (cada uno se muestra una vez; la misión puede repetirse una vez). */
+export const HINTS = {
+  mision: { place: 'Misión secreta', text: 'Podés explorar y explorar, pero tenés una misión secreta y para cumplirla deberás acercarte a la Casita de los Gnomos. Podés usar el mapa para viajar rápidamente.' },
+  mar: { place: 'La costa', text: 'La Pampa es nuestro hogar y el mar es el límite' },
+  andes: { place: 'Cordillera de los Andes', text: 'Bello paisaje, ¿verdad? Desde la cima de los Andes, más fácil es sentirse grande' },
+};

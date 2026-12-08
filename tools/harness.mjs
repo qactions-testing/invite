@@ -31,7 +31,7 @@ export async function serve(port = 4173) {
 }
 
 /** Abre el juego y espera a que window.__invite esté listo. Deja el bucle en modo manual (determinista). */
-export async function openGame(baseUrl, { quality = 'low', width = 960, height = 540, dpr = 1, mobile = false } = {}) {
+export async function openGame(baseUrl, { quality = 'low', width = 960, height = 540, dpr = 1, mobile = false, query = '' } = {}) {
   const chromium = await loadPlaywright();
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
   // contexto explícito: permite abrir otra pestaña que comparte el almacenamiento.
@@ -41,7 +41,7 @@ export async function openGame(baseUrl, { quality = 'low', width = 960, height =
   const errors = [];
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(`console: ${m.text()}`); });
-  await page.goto(`${baseUrl}?autostart=1&quality=${quality}`);
+  await page.goto(`${baseUrl}?autostart=1&quality=${quality}${query}`);
   await page.waitForFunction(() => window.__invite?.ready || window.__inviteError, null, { timeout: 240000 });
   const fatal = await page.evaluate(() => window.__inviteError);
   if (fatal) { await browser.close(); throw new Error(fatal); }

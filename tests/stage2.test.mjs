@@ -117,7 +117,7 @@ test('la puerta está cerrada hasta que se toma la llave; tomarla la abre', asyn
   assert.ok(await page.locator('#inv-key').isVisible(), 'la llave aparece en el inventario');
 });
 
-test('llegar al cofre muestra "You found it!" y lo abre', async () => {
+test('llegar al cofre muestra "¡La encontraste!" y lo abre', async () => {
   await I(() => { const X = window.__invite; X.teleport({ scene: 'mazmorra', x: 4, z: 8.6, yaw: 0 }); X.look(0, 0); });
   // a 3 m/s se llega en ~2,3 s; el cartel dura 5 s de tiempo real, así que se mira enseguida
   // se camina de a pasos cortos hasta encontrarlo (con la suite en paralelo los eventos de teclado pueden llegar tarde)
@@ -128,7 +128,8 @@ test('llegar al cofre muestra "You found it!" y lo abre', async () => {
   for (let i = 0; i < 10 && (await state()).dungeon.chestOpen <= 0.95; i++) await step(0.2);
   const s = await state();
   assert.equal(s.room, 4, `debería estar en la sala del tesoro (z=${s.pos[2].toFixed(2)})`);
-  assert.equal(s.found, 'You found it!');
+  assert.equal(s.found, '¡La encontraste!');
+  assert.equal(await page.locator('#found-sub').isVisible(), false, 'sin subtítulo');
   assert.ok(await page.locator('#found').isVisible());
   assert.equal(s.dungeon.found, true);
   assert.ok(s.dungeon.chestOpen > 0.95);
@@ -145,10 +146,10 @@ test('tomar la invitación con click: suenan las trompetas y se abre con el text
   assert.equal(s.audio.fanfares, before + 1, 'trompetas de victoria');
   assert.ok(s.invitation, 'la invitación se abre en primera pantalla');
   for (const line of [
-    'Invitación formal a la ceremonia pagana de Agustina y Gonzalo, reyes del mundo futuro, justos guerreros de la cofradía de los enamorados.',
-    'Día: 13 de marzo de 2027', 'Hora: 4PM a 8PM', 'Lugar: Villa de mayo 378 - San Miguel, Provincia de Bvenos Ayres, Argentina.',
+    'Invitación formal a la ceremonia pagana de Agustina y Gonzalo,\nreyes del mundo futuro, justos guerreros de la cofradía de los enamorados.',
+    'Día: 14 de marzo de 2027', 'Hora: 4pm a 8pm', 'Lugar: Villa de mayo 378', 'San Miguel, Provincia de Bvenos Ayres, Argentina.',
     'Coordenadas:', '34°31\'31.8" S', '58°42\'23.4" O',
-    'Te esperamos, no invites a nadie, este encuentro es secreto y esta invitación se autodestruirá en 2 horas.',
+    'Te esperamos, no invites a nadie, este encuentro es secreto y esta invitación\nse autodestruirá en 2 horas.',
   ]) assert.ok(s.invitation.includes(line), `falta en la invitación: ${line}`);
   assert.ok(await page.locator('#seal').isVisible(), 'sello de lacre visible');
   const seal = await page.locator('#seal').evaluate((el) => getComputedStyle(el).backgroundImage);

@@ -1,5 +1,6 @@
 // Arranque, bucle principal, cambio de escenas, interacción (E), mapa (M), buscador (Ctrl+F)
 // y ganchos deterministas para tests (window.__invite).
+import '@fontsource/unifrakturmaguntia/index.css';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -8,7 +9,8 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
 import { GameScene, Interactable } from './core';
-import { DUNGEON, INVITATION, PLACES } from './content/ideas';
+import { DUNGEON, HINTS, INVITATION, PLACES } from './content/ideas';
+import { FlyingScroll } from './scroll';
 import { Player, isMoveKey } from './player';
 import { UI, drawMap, SearchEntry } from './ui';
 import { ForestScene } from './world/forest';
@@ -23,6 +25,9 @@ const TOUCH = isTouchDevice(params);
 if (TOUCH) document.body.classList.add('touch');
 const QUALITY: 'low' | 'high' = params.get('quality') === 'low' ? 'low' : 'high';
 const ROOMS = ['cana', 'abuelas', 'gnomos'];
+const HINTS_KEY = 'invite.hints.v1';
+/** los pergaminos guía no aparecen en los tests automáticos salvo que se pidan (?hints=1) */
+const HINTS_ON = !params.has('autostart') || params.get('hints') === '1';
 const CARD_KEY = 'invite.card.v1', QUALITY_KEY = 'invite.quality.v2', MUSIC_KEY = 'invite.music.v1';
 const SHOW_FPS = params.has('fps');
 
@@ -52,6 +57,10 @@ class Game {
   /** el gato tuxedo que acompaña al jugador */
   cat = new Cat();
   private meowT = 6;
+  /** pergaminos guía: segundos jugados desde el primer ingreso, cuáles ya se vieron y si ya fue a la casita de gnomos */
+  scroll = new FlyingScroll();
+  hints = HintState.load();
+  private hintId: string | null = null; private hintSave = 0;
   /** dónde puede pararse el gato: en el bosque, tierra firme sin troncos ni agua; en las salas, donde no haya pared */
   private canStand = (x: number, z: number) => (this.current === this.forest ? this.forest.nav.walkable(x, z) : true);
   ui = new UI(); player = new Player(); audio = new GameAudio(); lib = new TexLib();
@@ -122,6 +131,8 @@ class Game {
     this.ui.showStart();
     this.ui.onPick = (e) => { void this.travelTo(e.id); };
     this.ui.onMapPick = (id) => { void this.travelTo(id); };
+    this.ui.onHintClose = () => this.closeHint();
+    this.scroll.onOpened = () => this.ui.showHintPage();
     this.ui.onClose = () => {
       this.player.enabled = this.started && !this.ui.anyOpen;
       this.syncPanels(); // los controles vuelven al instante (no un cuadro después)
@@ -224,6 +235,7 @@ class Game {
   }
   /** Esc: cierra el panel abierto */
   closePanels() {
+    this.ui.hintOpen && this.closeHint();
     this.ui.readerOpen && this.ui.closeReader(); this.ui.mapOpen && this.ui.closeMap(); this.ui.searchOpen && this.ui.closeSearch();
     this.ui.invitationOpen && this.ui.closeInvitation(); this.ui.noticeOpen && this.ui.closeNotice();
   }
@@ -353,6 +365,7 @@ class Game {
     this.ui.prompt(text && TOUCH ? `Tocá · ${text.replace(/^(Click o )?E — /, '')}` : text);
   }
   interact() {
+    if (this.ui.hintOpen) { this.closeHint(); return; }
     if (this.ui.invitationOpen) { this.ui.closeInvitation(); return; }
     if (this.ui.noticeOpen) { this.ui.closeNotice(); return; }
     if (this.ui.readerOpen) { this.ui.closeReader(); return; }
@@ -514,6 +527,48 @@ class Game {
     return true;
   }
 
+  // ---------------------------------------------------------------- pergaminos guía
+  /** Misión (20 s y, si todavía no fue a la casita de gnomos, otra vez a los 2 min), el mar y la cima de los Andes. */
+  private updateHints(dt: number) {
+    if (!this.started || !HINTS_ON) return;
+    const h = this.hints, f = this.forest, p = this.player.pos;
+    h.played += dt;
+    const outside = this.current === f;
+    if (!h.gnomos) {
+      const g = f.placePos.gnomos;
+      if (this.current.id === 'gnomos' || this.current.id === 'mazmorra' || (outside && Math.hypot(p.x - g.x, p.z - g.z) < 8)) { h.gnomos = true; h.save(); }
+    }
+    if (!h.mar && outside && f.geo.sample(f.geo.sdf, p.x, p.z) < 12) h.pend.add('mar');
+    if (!h.andes && outside && isAndesTop(f, p.x, p.z)) h.pend.add('andes');
+    if ((this.hintSave -= dt) <= 0) { this.hintSave = 5; h.save(); }
+    if (this.ui.anyOpen || this.travelling || this.trans || this.scroll.phase) return;
+    // prioridad: misión, mar, Andes; nunca dos a la vez
+    let id: keyof typeof HINTS | null = null;
+    if (!h.mision1 && h.played >= 20) { id = 'mision'; h.mision1 = true; }
+    else if (!h.mision2 && !h.gnomos && h.played >= 120) { id = 'mision'; h.mision2 = true; }
+    else if (h.pend.has('mar')) { id = 'mar'; h.mar = true; h.pend.delete('mar'); }
+    else if (h.pend.has('andes')) { id = 'andes'; h.andes = true; h.pend.delete('andes'); }
+    if (!id) return;
+    h.save();
+    this.openHint(id);
+  }
+  openHint(id: keyof typeof HINTS) {
+    const m = HINTS[id];
+    this.hintId = id;
+    this.player.enabled = false; this.player.keys.clear(); this.player.stick = [0, 0];
+    document.exitPointerLock?.();
+    this.ui.openHint(m.place, m.text);
+    this.scroll.open(m.place, m.text);
+    this.audio.paper();
+    this.syncPanels();
+  }
+  closeHint() {
+    if (!this.ui.hintOpen) return;
+    this.scroll.close(); this.audio.paper(true);
+    this.hintId = null;
+    this.ui.closeHint();
+  }
+
   // ---------------------------------------------------------------- bucle
   update(dt: number) {
     this.t += dt;
@@ -554,6 +609,8 @@ class Game {
     if (this.current === this.forest && sun.castShadow && sun.position.distanceToSquared(this.shadowAt) > 0.01) {
       this.renderer.shadowMap.needsUpdate = true; this.shadowAt.copy(sun.position);
     }
+    this.updateHints(dt);
+    this.scroll.update(dt, this.camera, this.current.scene);
     this.syncPanels();
   }
   /** Con un panel abierto se ocultan los botones de esquina y los controles táctiles (salvo Cerrar). */
@@ -615,6 +672,12 @@ class Game {
       },
       interact: () => g.interact(),
       meow: () => g.audio.meow(g.cat.pos),
+      hints: () => ({ ...g.hints, pend: [...g.hints.pend] }),
+      resetHints: () => { g.hints = HintState.load(true); },
+      setPlayed: (sec: number) => { g.hints.played = sec; },
+      openHint: (id: keyof typeof HINTS) => g.openHint(id),
+      isAndesTop: (x: number, z: number) => isAndesTop(f, x, z),
+      seaDist: (x: number, z: number) => f.geo.sample(f.geo.sdf, x, z),
       travelTo: (id: string) => g.travelTo(id),
       /** solo tests: recorre a pie la ruta interna de la escena hasta un objeto (prueba que los cuartos conectan) */
       walkRoute: (id: string) => {
@@ -642,6 +705,8 @@ class Game {
       mapPoint: (id: string) => g.ui.mapPoint(id),
       posOf: (id: string) => g.findInteractable(id)?.it.pos.toArray() ?? null,
       /** atajos de prueba: tomar la llave o la invitación sin apuntarles */
+      /** solo tests: da la invitación (sin pasar por la mazmorra) y la abre */
+      showInvitation: () => { if (!g.card) g.card = { takenAt: g.now() }; g.showCard(); return g.ui.invitationOpen; },
       dungeonAct: (a: 'key' | 'card') => (a === 'key' ? g.dungeon?.takeKey() : g.dungeon?.takeCard()),
       /** adelanta el reloj de la invitación (ms) */
       advanceClock: (ms: number) => { g.clockOffset += ms; },
@@ -669,6 +734,7 @@ class Game {
           invitation: g.ui.invitationOpen ? document.querySelector('#invitation .card')!.textContent : null,
           notice: g.ui.noticeOpen ? document.getElementById('notice-text')!.textContent : null,
           found: document.getElementById('found')!.classList.contains('open') ? document.getElementById('found-title')!.textContent : null,
+          hint: g.hintId ? { id: g.hintId, phase: g.scroll.phase, page: document.getElementById('scroll')!.classList.contains('open'), text: document.getElementById('scroll-text')!.textContent } : (g.scroll.phase ? { id: null, phase: g.scroll.phase, page: false, text: null } : null),
           speed: g.player.speed, run: g.player.run, fov: g.camera.fov, touch: !!g.touch,
           cat: { pos: g.cat.pos.toArray(), heading: g.cat.heading, gait: g.cat.gait, sit: g.cat.sit, speed: g.cat.speed, gems: g.cat.gems, scene: g.cat.group.parent === g.current.scene, env: g.cat.hasEnv,
             dist: Math.hypot(g.cat.pos.x - g.player.pos.x, g.cat.pos.z - g.player.pos.z) },
@@ -679,6 +745,29 @@ class Game {
         };
       },
     };
+  }
+}
+
+/** Cima de la cordillera: sobre la línea de cumbres (a menos de 3,5 m del límite) y bien arriba. */
+function isAndesTop(f: ForestScene, x: number, z: number) {
+  return f.geo.isLand(x, z) && f.geo.sample(f.geo.andes, x, z) < 3.5 && f.terrain.heightAt(x, z) >= ANDES_TOP;
+}
+const ANDES_TOP = 6;
+
+class HintState {
+  played = 0; mision1 = false; mision2 = false; mar = false; andes = false; gnomos = false;
+  /** disparados pero esperando a que no haya otro panel abierto */
+  pend = new Set<string>();
+  static load(reset = false) {
+    const h = new HintState();
+    if (reset) { try { localStorage.removeItem(HINTS_KEY); } catch { /* */ } return h; }
+    try { Object.assign(h, JSON.parse(localStorage.getItem(HINTS_KEY) ?? '{}')); } catch { /* sin almacenamiento */ }
+    h.pend = new Set();
+    return h;
+  }
+  save() {
+    const { pend, ...rest } = this; void pend;
+    try { localStorage.setItem(HINTS_KEY, JSON.stringify(rest)); } catch { /* sin almacenamiento */ }
   }
 }
 

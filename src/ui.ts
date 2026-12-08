@@ -8,7 +8,9 @@ const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,
 export interface SearchEntry { id: string; label: string; place: string; isPlace: boolean }
 
 export class UI {
-  readerOpen = false; mapOpen = false; searchOpen = false; invitationOpen = false; noticeOpen = false; travelOpen = false;
+  readerOpen = false; mapOpen = false; searchOpen = false; invitationOpen = false; noticeOpen = false; travelOpen = false; hintOpen = false;
+  /** el juego anima el pergamino al cerrarse */
+  onHintClose: () => void = () => {};
   onPick: (e: SearchEntry) => void = () => {};
   /** lugar tocado en el mapa → viaje rápido */
   onMapPick: (id: string) => void = () => {};
@@ -54,6 +56,8 @@ export class UI {
       this.onMapPick(hit.id);
     });
     cv.addEventListener('mousemove', (e) => { cv.classList.toggle('hot', !!this.mapHit(cv, e.clientX, e.clientY)); });
+    addEventListener('resize', () => this.invitationOpen && this.fitInvitation());
+    tapClose('scroll', () => this.hintOpen && this.onHintClose());
   }
   private mapHit(cv: HTMLCanvasElement, cx: number, cy: number): MapHit | null {
     const r = cv.getBoundingClientRect(), x = ((cx - r.left) * cv.width) / r.width, y = ((cy - r.top) * cv.height) / r.height;
@@ -74,7 +78,7 @@ export class UI {
   }
   private openedAt = 0;
 
-  get anyOpen() { return this.readerOpen || this.mapOpen || this.searchOpen || this.invitationOpen || this.noticeOpen || this.travelOpen; }
+  get anyOpen() { return this.hintOpen || this.readerOpen || this.mapOpen || this.searchOpen || this.invitationOpen || this.noticeOpen || this.travelOpen; }
 
   // ---------------------------------------------------------------- viaje rápido
   travelStart(dest: string) {
@@ -108,6 +112,17 @@ export class UI {
     $('invitation-closing').textContent = INVITATION.closing;
     $('found').classList.remove('open');
     $('invitation').classList.add('open'); this.invitationOpen = true; this.openedAt = performance.now();
+    this.fitInvitation();
+    document.fonts?.ready.then(() => this.invitationOpen && this.fitInvitation());
+  }
+  /** 16 pt; si la tarjeta no entra en pantalla, 14 pt y recién después menos interlineado (nunca < 1,15). */
+  fitInvitation() {
+    const card = document.querySelector<HTMLElement>('#invitation .card')!;
+    const over = () => card.scrollHeight > card.clientHeight + 1;
+    card.style.setProperty('--inv', '16pt'); card.style.setProperty('--lh', '1.38');
+    if (!over()) return;
+    card.style.setProperty('--inv', '14pt');
+    for (let lh = 1.34; over() && lh >= 1.15; lh -= 0.04) card.style.setProperty('--lh', lh.toFixed(2));
   }
   closeInvitation() { $('invitation').classList.remove('open'); this.invitationOpen = false; this.onClose(); }
   notice(text: string) {
@@ -144,6 +159,13 @@ export class UI {
     $('reader-place').textContent = place; $('reader-title').textContent = title; $('reader-text').textContent = text;
     $('reader').classList.add('open'); this.readerOpen = true; this.openedAt = performance.now();
   }
+  /** Pergamino volador ya desplegado: su texto en papel nítido (mismo estilo que el lector). */
+  openHint(place: string, text: string) {
+    $('scroll-place').textContent = place; $('scroll-text').textContent = text; this.hintOpen = true;
+  }
+  /** cuando el pergamino 3D terminó de desplegarse */
+  showHintPage() { if (!this.hintOpen) return; $('scroll').classList.add('open'); this.openedAt = performance.now(); }
+  closeHint() { $('scroll').classList.remove('open'); this.hintOpen = false; this.onClose(); }
   closeReader() { $('reader').classList.remove('open'); this.readerOpen = false; this.onClose(); }
 
   openMap(draw: (c: CanvasRenderingContext2D, w: number, h: number) => MapDrawn) {

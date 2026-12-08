@@ -115,5 +115,6 @@ test('el chisporroteo del fuego es más espaciado y bajo', async () => {
   const n = (await S()).audio.crackles - c0, secs = (Date.now() - t0) / 1000;
   await page.evaluate(() => window.__invite.manual(true));
   assert.ok(n > 0, 'suena');
-  assert.ok(n / secs < 1 / 0.2, `${(n / secs).toFixed(1)} chasquidos por segundo (antes ~5,5)`);
+  // el audio se agenda hasta 1 s por adelantado: la ventana contada dura secs + 1
+  assert.ok(n / (secs + 1) < 1 / 0.2, `${(n / (secs + 1)).toFixed(1)} chasquidos por segundo (antes ~5,5)`);
 });

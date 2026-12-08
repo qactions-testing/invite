@@ -27,7 +27,7 @@ export class GameAudio {
   private nextBar = 0; private bar = 0; private nextBird = 0; private nextCrackle = 0; private nextDrip = 0;
   private melody: { inst: Wind; notes: [number, number, number][] } | null = null; // [compás, corchea, midi]
   private amb = { water: 0, fire: 0, cave: 0 }; private indoor = false;
-  private stats = { notes: 0, birdCalls: 0, windNotes: 0, banjoNotes: 0, bars: 0, drumHits: 0, fanfares: 0, sfx: 0, meows: 0, crackles: 0 };
+  private stats = { notes: 0, birdCalls: 0, windNotes: 0, banjoNotes: 0, bars: 0, drumHits: 0, fanfares: 0, sfx: 0, meows: 0, crackles: 0, paper: 0 };
   private limiter = false;
   /** botón de parlante: silencia solo la música (aves, agua, fuego, bombos y trompetas siguen) */
   musicOn = true;
@@ -332,6 +332,21 @@ export class GameAudio {
       o.connect(lp); lp.connect(g); g.connect(this.master); g.connect(this.reverbIn); o.start(t); o.stop(t + dur + 0.05);
       this.bombo(t + dur, 0.5);
     }
+  }
+
+  /** Pergamino: un "fwip" de papel (ruido con filtro que barre) y una campanita suave al abrirse. */
+  paper(closing = false) {
+    this.stats.paper++;
+    const c = this.ctx; if (!c || c.state !== 'running' || !this.breath) return;
+    const t = c.currentTime + 0.02, dur = closing ? 0.35 : 0.9;
+    const src = c.createBufferSource(), bp = c.createBiquadFilter(), g = c.createGain();
+    src.buffer = this.breath; src.playbackRate.value = 1.3;
+    bp.type = 'bandpass'; bp.Q.value = 1.2;
+    bp.frequency.setValueAtTime(closing ? 3800 : 900, t); bp.frequency.exponentialRampToValueAtTime(closing ? 900 : 4200, t + dur);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.11, t + 0.06); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    src.connect(bp); bp.connect(g); g.connect(this.master); g.connect(this.reverbIn);
+    src.start(t, Math.random() * 1.5); src.stop(t + dur + 0.05);
+    if (!closing) this.chime();
   }
 
   /** Campanita al abrir un mensaje. */
